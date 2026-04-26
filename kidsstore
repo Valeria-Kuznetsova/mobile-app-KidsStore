@@ -1,0 +1,1538 @@
+import 'package:flutter/material.dart'; // для UI
+import 'package:shared_preferences/shared_preferences.dart'; // для хранения данных о пользователе
+
+//Когда приложение запускается, сначала выполняется функция main, запускает корневой виджет MyApp
+void main() {
+  runApp(MyApp()); // Запуск приложения
+}
+
+bool isLoggedIn = false; // Флаг для проверки, вошел ли пользователь
+String currentUser = ''; // Текущее имя пользователя (email)
+// корзина, каждый элемент - это товар с полями: name, price, quantity, image и т.д.
+List<Map<String, dynamic>> cart = [];
+List<Map<String, dynamic>> favoriteItems = []; // список избранных товаров
+
+class MyApp extends StatefulWidget {
+  //в MyApp происходит проверка: вошёл пользователь или нет
+  @override // Переопределение метода createState для создания состояния MyApp
+  State<MyApp> createState() => _MyAppState(); // Создание состояния для MyApp
+}
+
+//в MyApp происходит проверка вошёл пользователь или нет:
+class _MyAppState extends State<MyApp> {
+  @override
+  // Вызывается один раз при создании виджета для начальной инициализации
+  void initState() {
+    // сначала вызываем initState родительского класса
+    super
+        .initState(); // Вызов метода checkLogin для проверки, вошел ли пользователь
+    checkLogin(); // Проверка состояния входа пользователя при запуске приложения
+  }
+
+  //При старте приложения вызывается checkLogin(), которая читает сохранённые данные из SharedPreferences.
+  //При запуске приложение проверяет, был ли пользователь уже авторизован. Если да — сразу открывается главный экран, если нет — экран входа.
+  void checkLogin() async {
+    final prefs =
+        await SharedPreferences.getInstance(); // SharedPreferences - локальное хранилище простых данных на устройстве (логин пароль)
+    setState(() {
+      isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
+      currentUser = prefs.getString('user') ?? '';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner:
+          false, // Отключение баннера "Debug" в правом верхнем углу приложения
+      theme: ThemeData(
+        // Настройка темы приложения
+        scaffoldBackgroundColor:
+            Colors.grey[100], // светлый фон для всего приложения
+        primaryColor: Colors.pink, // основной цвет (розовый)
+        appBarTheme: const AppBarTheme(
+          // AppBar белый с чёрным текстом
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black,
+          elevation: 0, // без тени для AppBar
+        ),
+      ),
+      // Если пользователь вошел, показать главный экран, иначе показать экран входа
+      home: isLoggedIn ? MainScreen() : LoginPage(),
+    );
+  }
+}
+
+// Экран входа, который позволяет пользователю ввести email и пароль для входа в приложение
+class LoginPage extends StatefulWidget {
+  @override
+  _LoginPageState createState() => _LoginPageState();
+}
+
+//наследует свойства и методы другого класса
+class _LoginPageState extends State<LoginPage> {
+  // Состояние для LoginPage, которое содержит контроллеры для полей ввода email и пароля, а также функцию login для проверки введенных данных и входа пользователя
+  // Контроллер для поля ввода email, который позволяет получить доступ к введенному тексту и управлять им
+  final email = TextEditingController();
+  // Контроллер для поля ввода пароля, который позволяет получить доступ к введенному тексту и управлять им
+  final password = TextEditingController();
+
+  //На экране входа пользователь вводит email и пароль.
+  //При нажатии на кнопку вызывается функция login(), которая сверяет введённые данные с теми,
+  //что сохранены локально, и при успешной проверке открывает главный экран.
+  void login() async {
+    //приложение берёт сохранённый email и пароль из SharedPreferences
+    final prefs = await SharedPreferences.getInstance();
+    //сравнивает их с введёнными логином и паролем
+    String? savedUser = prefs.getString('user');
+    String? savedPassword = prefs.getString('password');
+    //если всё совпало, сохраняет, что пользователь вошёл и записывает текущего пользователя в currentUser
+    if (email.text == savedUser && password.text == savedPassword) {
+      await prefs.setBool('isLoggedIn', true);
+      currentUser = email.text;
+      //открывает MainScreen
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => MainScreen()),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        // Если введенные данные не совпадают с сохраненными, показать сообщение об ошибке с помощью SnackBar
+        const SnackBar(content: Text('Неверный email или пароль')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Card(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            // Добавление тени для карточки входа, чтобы она выделялась на фоне
+            elevation: 8,
+            // Отступы внутри карточки входа для лучшего расположения элементов и улучшения визуального восприятия
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                // Заголовок экрана входа с увеличенным размером шрифта для выделения
+                children: [
+                  const Text('Login', style: TextStyle(fontSize: 28)),
+                  // поле ввода email. Привязка контроллера email к этому полю ввода, чтобы получать доступ к введенному тексту
+                  TextField(
+                    controller: email,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                  ),
+                  // поле ввода пароля. Привязка контроллера password к этому полю ввода, чтобы получать доступ к введенному тексту
+                  TextField(
+                    controller: password,
+                    decoration: const InputDecoration(labelText: 'Password'),
+                  ),
+                  // Добавление вертикального отступа между полями ввода и кнопкой входа
+                  const SizedBox(height: 20),
+                  // Кнопка для входа, которая вызывает функцию login при нажатии
+                  ElevatedButton(
+                    // Настройка стиля кнопки входа для изменения цвета и формы
+                    style: ElevatedButton.styleFrom(
+                      // Установка розового цвета фона для кнопки входа
+                      backgroundColor: Colors.pink,
+                      // Настройка формы кнопки входа создания скругленных углов
+                      shape: RoundedRectangleBorder(
+                        // Радиус скругления углов кнопки входа
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: login,
+                    // Текст на кнопке входа с белым цветом для контраста с розовым фоном
+                    child: const Text(
+                      'Войти',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                  // Текстовая кнопка для регистрации нового аккаунта, которая при нажатии открывает экран регистрации
+                  TextButton(
+                    // Обработчик нажатия для кнопки регистрации, который открывает экран регистрации при нажатии
+                    onPressed: () {
+                      // Навигация на экран регистрации при нажатии на кнопку "Создать аккаунт"
+                      Navigator.push(
+                        context,
+                        // Создание маршрута для экрана регистрации, который будет отображаться при нажатии на кнопку "Создать аккаунт"
+                        MaterialPageRoute(builder: (_) => RegisterPage()),
+                      );
+                    },
+                    child: const Text('Создать аккаунт'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+bool isValidEmail(String email) {
+  // простая проверка формата email с помощью регулярного выражения, которое проверяет наличие символов до и после @, а также наличие точки в доменной части
+  return RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(email);
+}
+
+bool isValidPassword(String password) {
+  // проверка пароля на соответствие требованиям: наличие хотя бы одной буквы и одной цифры, а также минимум 6 символов
+  return RegExp(
+    r'^(?=.*\p{L})(?=.*\d).{6,}$',
+    // включение поддержки Unicode для проверки наличия букв в разных языках
+    unicode: true,
+  ).hasMatch(password);
+}
+
+//Регистрация реализована локально. После проверки email и пароля данные сохраняются
+//на устройстве, а затем пользователь возвращается на экран входа и может авторизоваться.
+class RegisterPage extends StatefulWidget {
+  // Экран регистрации, который позволяет пользователю создать новый аккаунт
+  @override
+  State<RegisterPage> createState() => _RegisterPageState();
+}
+
+class _RegisterPageState extends State<RegisterPage> {
+  // Контроллер для поля ввода email, который позволяет получить доступ к введенному тексту и управлять им
+  final email = TextEditingController();
+  // Контроллер для поля ввода пароля, который позволяет получить доступ к введенному тексту и управлять им
+  final password = TextEditingController();
+  // Функция для проверки введенных данных, сохранения их в SharedPreferences
+  void register() async {
+    //если введённые данные верны, то email и пароль сохраняются в SharedPreferences
+    final prefs = await SharedPreferences.getInstance();
+    // Проверка, соответствует ли введенный email правильному формату с помощью функции isValidEmail, и если нет, показать сообщение об ошибке
+    if (!isValidEmail(email.text)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Введите корректный email')));
+      return;
+    }
+    // Проверка, соответствует ли введенный пароль требованиям безопасности с помощью функции isValidPassword, и если нет, показать сообщение об ошибке
+    if (!isValidPassword(password.text)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Пароль должен быть минимум 6 символов и содержать буквы и цифры',
+          ),
+        ),
+      );
+      return;
+    }
+
+    await prefs.setString('user', email.text);
+    await prefs.setString('password', password.text);
+    // Показать сообщение об успешной регистрации с помощью SnackBar
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Регистрация успешна!')));
+    // экран закрывается, и пользователь возвращается к логину,Ы чтобы пользователь мог войти с новыми данными
+    Navigator.pop(context);
+  }
+
+  @override
+  // Метод build для построения интерфейса экрана регистрации
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // AppBar с заголовком "Регистрация" для обозначения текущего экрана
+      appBar: AppBar(title: const Text('Регистрация')),
+      body: Padding(
+        // Добавление отступов вокруг содержимого экрана регистрации для лучшего визуального восприятия
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          // Список виджетов внутри экрана регистрации, который содержит поля ввода email и пароля, а также кнопку для регистрации
+          children: [
+            TextField(
+              controller: email,
+              decoration: const InputDecoration(labelText: 'Email'),
+            ),
+            TextField(
+              controller: password,
+              decoration: const InputDecoration(labelText: 'Пароль'),
+            ),
+            const SizedBox(height: 20),
+            // Кнопка для регистрации, которая вызывает функцию register при нажатии
+            ElevatedButton(
+              onPressed: register,
+              child: const Text('Зарегистрироваться'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Главный экран приложения, который отображает различные страницы в зависимости от выбранного пункта в нижней навигационной панели
+class MainScreen extends StatefulWidget {
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+// Состояние для MainScreen, которое управляет текущим индексом выбранной страницы и отображением соответствующей страницы в теле Scaffold, а также содержит список страниц для каждой вкладки нижней навигационной панели
+class _MainScreenState extends State<MainScreen> {
+  // Текущий индекс выбранной страницы, который используется для отображения
+  //соответствующей страницы в теле Scaffold
+  int _currentIndex = 0;
+  //список разделов экрана
+  final List<Widget> _pages = [
+    HomePage(), //главная страница
+    FavoritesPage(), //избранное
+    CartPage(), //корзина
+    ContactsPage(), //контакты
+    ProfilePage(), //профиль
+  ];
+
+  @override
+  // Метод build для построения интерфейса главного экрана
+  Widget build(BuildContext context) {
+    // Использование Scaffold для создания базовой структуры главного экрана с телом и нижней навигационной панелью
+    return Scaffold(
+      // Переключение по нижнему меню, отображая соответствующую страницу из списка _pages в зависимости от текущего индекса выбранной вкладки
+      body: _pages[_currentIndex],
+      // Использование BottomNavigationBar для создания нижней навигационной панели с несколькими пунктами,
+      //которые позволяют пользователю переключаться между различными страницами приложения
+      bottomNavigationBar: BottomNavigationBar(
+        // Установка текущего индекса выбранной вкладки в нижней навигационной панели, чтобы она отображала правильный пункт как активный
+        currentIndex: _currentIndex,
+        // Установка розового цвета для активного пункта в нижней навигационной панели
+        selectedItemColor: Colors.pink,
+        // Установка серого цвета для неактивных пунктов в нижней навигационной панели
+        unselectedItemColor: Colors.grey,
+        // Обработчик нажатия для пунктов в нижней навигационной панели, который обновляет текущий индекс выбранной вкладки
+        onTap: (i) => setState(() => _currentIndex = i),
+        // Список пунктов в нижней навигационной панели, каждый из которых содержит иконку и текст для обозначения соответствующей страницы
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.store), label: 'Магазин'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.favorite),
+            label: 'Избранное',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.shopping_cart),
+            label: 'Корзина',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.contact_phone),
+            label: 'Контакты',
+          ),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Профиль'),
+        ],
+      ),
+    );
+  }
+}
+
+// Главная страница, которая отображает товары для мальчиков и девочек в виде вкладок
+//Раздел магазина состоит из двух внутренних вкладок: игрушки и одежда.
+//Переключение между ними реализовано через TabBar и TabBarView
+class HomePage extends StatelessWidget {
+  @override
+  // Метод build для построения интерфейса главной страницы, который содержит вкладки для товаров для мальчиков и девочек,
+  //и отображает соответствующие страницы в зависимости от выбранной вкладки
+  Widget build(BuildContext context) {
+    // Использование DefaultTabController для управления состоянием вкладок и отображения соответствующего контента при переключении между ними
+    return DefaultTabController(
+      // Количество вкладок, в данном случае 2 (для мальчиков и девочек)
+      length: 2,
+      child: Scaffold(
+        // Использование AppBar для создания верхней панели с заголовком и вкладками
+        appBar: AppBar(
+          title: const Text('Kids Store'),
+          //TabBar создаёт вкладки
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Игрушки'),
+              Tab(text: 'Одежда'),
+            ],
+          ),
+        ),
+        // TabBarView показывает нужную страницу
+        body: TabBarView(children: [ToysPage(), ClothesPage()]),
+      ),
+    );
+  }
+}
+
+// ====== ТОВАРЫ ======
+//Сами товары хранятся в коде в виде списков. Для каждой категории есть отдельный список, а интерфейс строится из этих данных автоматически.
+class ToysPage extends StatelessWidget {
+  // Страница с игрушками, которая отображает товары в виде горизонтальных списков с карточками,
+  //содержащими информацию о товаре, рейтингом и кнопкой для добавления в корзину
+  final List<Map<String, dynamic>> boysToys = [
+    {
+      'name': 'Машинка',
+      'price': 1000,
+      'stock': 10,
+      'rating': 4.5,
+      'description': 'Классная машинка для мальчиков',
+      'image': 'assets/images/toys_for_boys/car_toy.jpg',
+    },
+    {
+      'name': 'Робот',
+      'price': 1500,
+      'stock': 5,
+      'rating': 4.8,
+      'description': 'Сильная игрушка-робот',
+      'image': 'assets/images/toys_for_boys/robot.jpg',
+    },
+    {
+      'name': 'Lego City',
+      'price': 3500,
+      'stock': 12,
+      'rating': 5.0,
+      'description': 'Постройте свой город с Lego',
+      'image': 'assets/images/toys_for_boys/lego_city.jpg',
+    },
+  ];
+
+  final List<Map<String, dynamic>> girlsToys = [
+    {
+      'name': 'Кукла',
+      'price': 800,
+      'stock': 8,
+      'rating': 4.7,
+      'description': 'Красивая кукла',
+      'image': 'assets/images/toys_for_girls/doll.jpg',
+    },
+    {
+      'name': 'Набор для чаепития',
+      'price': 1200,
+      'stock': 14,
+      'rating': 4.6,
+      'description': 'Пейте чай с друзьями',
+      'image': 'assets/images/toys_for_girls/tea_set.jpg',
+    },
+    {
+      'name': 'Мишка Тедди',
+      'price': 1500,
+      'stock': 20,
+      'rating': 4.9,
+      'description': 'Ваш лучший друг мишка Тедди',
+      'image': 'assets/images/toys_for_girls/teddy_bear.jpg',
+    },
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    // Метод build для построения интерфейса страницы с товарами, который отображает товары для мальчиков и девочек в виде горизонтальных списков с карточками,
+    //содержащими информацию о товаре, рейтингом и кнопкой для добавления в корзину
+    return ListView(
+      children: [
+        sectionTitle('Для мальчиков'),
+        productList(boysToys),
+        sectionTitle('Для девочек'),
+        productList(girlsToys),
+      ],
+    );
+  }
+}
+
+class ClothesPage extends StatelessWidget {
+  final List<Map<String, dynamic>> boysClothes = [
+    // Список товаров одежды, который содержит информацию о каждом товаре,
+    // такую как название, цена, количество на складе, рейтинг, описание и путь к изображению товара
+    {
+      'name': 'Футболка',
+      'price': 500,
+      'stock': 15,
+      'rating': 4.3,
+      'description': 'Удобная футболка',
+      'image': 'assets/images/clothes_for_boys/tshirt.jpg',
+    },
+    {
+      'name': 'Джинсы',
+      'price': 1000,
+      'stock': 120,
+      'rating': 4.5,
+      'description': 'Удобные джинсы',
+      'image': 'assets/images/clothes_for_boys/jeans.jpg',
+    },
+  ];
+
+  final List<Map<String, dynamic>> girlsClothes = [
+    {
+      'name': 'Платье',
+      'price': 1000,
+      'stock': 54,
+      'rating': 4.6,
+      'description': 'Красивое платье',
+      'image': 'assets/images/clothes_for_girls/dress.jpg',
+    },
+    {
+      'name': 'Юбка',
+      'price': 800,
+      'stock': 27,
+      'rating': 4.2,
+      'description': 'Красивая юбка',
+      'image': 'assets/images/clothes_for_girls/skirt.jpg',
+    },
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      children: [
+        sectionTitle('Для мальчиков'),
+        productList(boysClothes),
+        sectionTitle('Для девочек'),
+        productList(girlsClothes),
+      ],
+    );
+  }
+}
+
+//Заголовки секций вынесены в отдельную функцию sectionTitle, чтобы один и тот же стиль можно было переиспользовать в разных местах.
+Widget sectionTitle(String title) {
+  return Padding(
+    padding: const EdgeInsets.all(10.0),
+    child: Text(
+      title,
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+    ),
+  );
+}
+
+// Функция для добавления товара в корзину
+void addToCart(Map<String, dynamic> item, BuildContext context) {
+  // Проверка, есть ли уже этот товар в корзине, по имени товара
+  int index = cart.indexWhere((element) => element['name'] == item['name']);
+  // Если товар уже есть в корзине, увеличиваем его количество на 1
+  if (index != -1) {
+    cart[index]['quantity']++;
+  }
+  // Если товара нет в корзине, добавляем его с количеством 1
+  else {
+    cart.add({...item, 'quantity': 1});
+  }
+  // Показываем сообщение о том, что товар добавлен в корзину с помощью SnackBar,
+  //который отображается внизу экрана и информирует пользователя о том, что товар был успешно добавлен в корзину
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('Товар "${item['name']}" добавлен в корзину')),
+  );
+}
+
+// Функция для добавления или удаления товара из избранного
+void toggleFavorite(Map<String, dynamic> item, BuildContext context) {
+  // Проверка, есть ли уже этот товар в избранном, по имени товара
+  // Ищем индекс товара в списке избранных товаров, который совпадает по имени с переданным товаром
+  int index = favoriteItems.indexWhere(
+    (element) => element['name'] == item['name'],
+  );
+  // Если товар уже есть в избранном, удаляем его из списка избранных товаров по найденному индексу
+  // Удаление товара из списка избранных товаров по индексу, который был найден ранее
+  if (index != -1) {
+    favoriteItems.removeAt(index);
+  }
+  // Если товара нет в избранном, добавляем его в список избранных товаров
+  else {
+    favoriteItems.add(item);
+  }
+  // Обновляем интерфейс, чтобы отобразить изменения в списке избранных товаров,
+  //вызывая markNeedsBuild на контексте, который является элементом, чтобы перерисовать виджеты, которые зависят от списка избранных товаров
+  (context as Element).markNeedsBuild();
+}
+
+// Функция для проверки, является ли товар избранным, по имени товара в списке избранных товаров, и возвращение true, если такой элемент найден, или false, если его нет
+bool isFavorite(Map<String, dynamic> item) {
+  return favoriteItems.any((element) => element['name'] == item['name']);
+}
+
+// Виджет для отображения рейтинга товара в виде звезд
+Widget buildRating(double rating) {
+  // Использование Row для расположения звезд рейтинга горизонтально
+  return Row(
+    // Центрирование звезд рейтинга по горизонтали для более приятного внешнего вида
+    mainAxisAlignment: MainAxisAlignment.center,
+    // Генерация списка из 5 элементов для отображения 5 звезд рейтинга, где index используется для определения,
+    //должна ли звезда быть заполненной или пустой в зависимости от значения рейтинга
+    children: List.generate(5, (index) {
+      return Icon(
+        // Если индекс меньше округленного значения рейтинга, отображаем заполненную звезду, иначе отображаем пустую звезду
+        index < rating.round() ? Icons.star : Icons.star_border,
+        color: Colors.orange,
+        size: 16,
+      );
+    }),
+  );
+}
+
+// Все карточки товаров создаются одной общей функцией productList().
+//Она получает список товаров и для каждого элемента строит карточку с изображением,
+//рейтингом, ценой, кнопкой избранного и кнопкой добавления в корзину
+Widget productList(List<Map<String, dynamic>> items) {
+  // Использование SizedBox для ограничения высоты списка товаров,
+  return SizedBox(
+    height: 280,
+    // Использование ListView.builder для создания горизонтального списка товаров
+    child: ListView.builder(
+      // Установка направления прокрутки списка товаров в горизонтальное
+      scrollDirection: Axis.horizontal,
+      // Метод для построения каждого элемента в списке товаров, который создает карточку с информацией о товаре,
+      //рейтингом и кнопкой для добавления в корзину, а также обработчиком нажатия для открытия страницы с деталями товара
+      itemBuilder: (context, index) {
+        //Откуда берётся конкретный товар
+        final item = items[index];
+        // Проверка, является ли текущий товар избранным, вызывая функцию isFavorite с переданным товаром
+        bool isFav = isFavorite(item);
+        // Использование GestureDetector для обработки нажатия на карточку товара, чтобы открыть страницу с деталями товара при нажатии на нее
+        return GestureDetector(
+          // Навигация на страницу с деталями товара при нажатии на карточку товара переходим на страницу товара
+          onTap: () {
+            Navigator.push(
+              context,
+              // Создание маршрута для страницы с деталями товара, передавая данные о товаре для отображения на странице деталей
+              MaterialPageRoute(builder: (_) => ProductPage(item: item)),
+            );
+          },
+          // Контейнер для карточки товара
+          child: Container(
+            // Установка ширины карточки товара и отступа вокпруг неё
+            width: 170,
+            margin: const EdgeInsets.all(8),
+            // Использование Card для создания карточки для каждого товара в списке товаров
+            child: Card(
+              // Настройка формы карточки с помощью RoundedRectangleBorder для создания скругленных углов
+              shape: RoundedRectangleBorder(
+                // Радиус скругления углов карточки товара
+                borderRadius: BorderRadius.circular(15),
+              ),
+              // Добавление тени для карточки товара
+              elevation: 4,
+              // Добавление отступов внутри карточки товара
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                // Использование Column для расположения элементов внутри карточки товара вертикально
+                child: Column(
+                  // Список виджетов внутри карточки товара
+                  children: [
+                    // Использование Stack для наложения кнопки избранного поверх изображения товара
+                    Stack(
+                      // Список виджетов внутри Stack
+                      children: [
+                        // Использование ClipRRect для создания скругленных углов изображения товара
+                        ClipRRect(
+                          // Радиус скругления углов изображения товара
+                          borderRadius: BorderRadius.circular(10),
+                          // Использование Image.asset для отображения изображения товара, загружая его из локальных ресурсов приложения
+                          child: Image.asset(
+                            item['image'],
+                            height: 100,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+
+                        // Использование Positioned для позиционирования кнопки избранного в правом верхнем углу изображения товара
+                        Positioned(
+                          // Установка отступа справа для кнопки избранного
+                          right: 0,
+                          // Использование IconButton для создания кнопки с иконкой избранного
+                          // Если товар является избранным, отображаем заполненную иконку сердца, иначе отображаем пустую иконку сердца
+                          child: IconButton(
+                            icon: Icon(
+                              isFav ? Icons.favorite : Icons.favorite_border,
+                              color: Colors.red,
+                            ),
+                            onPressed: () => toggleFavorite(item, context),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      item['name'],
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    buildRating(item['rating']),
+                    Text(
+                      '${item['price']} ₽',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    // Добавление Spacer для создания пространства между информацией о товаре и кнопкой добавления в корзину
+                    const Spacer(),
+                    // Использование ElevatedButton для создания кнопки для добавления товара в корзину
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.pink,
+                      ),
+                      // Обработчик нажатия для кнопки добавления товара в корзину
+                      onPressed: () => addToCart(item, context),
+                      // Текст на кнопке для добавления товара в корзину с белым цветом для контраста с розовым фоном
+                      child: const Text(
+                        'Добавить в корзину',
+                        style: TextStyle(fontSize: 10, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+// ====== ИЗБРАННОЕ ======
+// Страница избранного, которая отображает список избранных товаров, позволяет удалять товары из избранного и открывать страницу с деталями товара при нажатии на него
+class FavoritesPage extends StatefulWidget {
+  @override
+  _FavoritesPageState createState() => _FavoritesPageState();
+}
+
+// Состояние для FavoritesPage, которое управляет списком избранных товаров
+class _FavoritesPageState extends State<FavoritesPage> {
+  @override
+  // Метод build для построения интерфейса страницы избранного
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // Использование Scaffold для создания базовой структуры страницы избранного с телом и AppBar
+      // AppBar с заголовком "Избранное" для обозначения текущего экрана
+      appBar: AppBar(title: const Text('Избранное')),
+      // Проверка, пуст ли список избранных товаров, и отображение соответствующего интерфейса в зависимости от этого
+      body: favoriteItems.isEmpty
+          ? const Center(child: Text('Нет избранных товаров'))
+          // Использование ListView.builder для создания списка избранных товаров
+          : ListView.builder(
+              // Количество элементов в списке избранных товаров
+              itemCount: favoriteItems.length,
+              // Метод для построения каждого элемента в списке избранных товаров,
+              //который создает карточку с информацией о товаре, кнопкой для удаления из избранного
+              //и обработчиком нажатия для открытия страницы с деталями товара
+              itemBuilder: (context, index) {
+                // Получение текущего товара из списка избранных товаров по индексу,
+                //который используется для отображения информации о товаре в карточке и передачи данных при открытии страницы с деталями товара
+                final item = favoriteItems[index];
+                // Использование Card для создания карточки для каждого товара в списке избранных товаров
+                return Card(
+                  // Отступы вокруг карточки
+                  margin: const EdgeInsets.all(8),
+                  // Использование ListTile для создания стандартного элемента списка с иконкой, заголовком, подзаголовком и кнопкой для удаления из избранного
+                  child: ListTile(
+                    leading: Image.asset(
+                      item['image'],
+                      width: 50,
+                      height: 50,
+                      fit: BoxFit.contain,
+                      // Обработка ошибки при загрузке изображения товара, отображая иконку "сломанное изображение" вместо него, если файл изображения не найден или не может быть загружен
+                      errorBuilder: (ctx, err, stack) =>
+                          const Icon(Icons.broken_image),
+                    ),
+                    // Заголовок с названием товара
+                    title: Text(item['name']),
+                    // Подзаголовок с ценой товара
+                    subtitle: Text(
+                      '${item['price']} ₽',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    // Кнопка для удаления товара из избранного
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: () {
+                        setState(() {
+                          favoriteItems.removeAt(index);
+                        });
+                      },
+                    ),
+                    // Обработчик нажатия для элемента списка, который открывает страницу с деталями товара при нажатии на него
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ProductPage(item: item),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+//При нажатии на карточку товара открывается ProductPage. На эту страницу передаются все данные о выбранном товаре,
+//и уже там они отображаются: изображение, название, цена, рейтинг, описание и остаток на складе.
+//С этой страницы товар также можно добавить в корзину или избранное.
+// Страница с деталями товара
+class ProductPage extends StatelessWidget {
+  // Данные о товаре, которые передаются при открытии страницы с деталями товара и используются для отображения информации о товаре на странице деталей
+  final Map<String, dynamic> item;
+  // Конструктор для ProductPage, откуда экран получает данные
+  //item нужен для использования при отображении информации о товаре на странице деталей
+  const ProductPage({required this.item});
+
+  @override
+  // Метод build для построения интерфейса страницы с деталями товара
+  Widget build(BuildContext context) {
+    // Проверка, является ли текущий товар избранным
+    bool isFav = isFavorite(item);
+    // Использование Scaffold для создания базовой структуры страницы с деталями товара с телом и AppBar
+    return Scaffold(
+      // Использование AppBar для создания верхней панели с заголовком и кнопкой для добавления или удаления товара из избранного
+      appBar: AppBar(
+        // Заголовок с названием товара
+        title: Text(item['name']),
+        // Список действий в AppBar, который содержит кнопку для добавления или удаления товара из избранного
+        actions: [
+          // Использование IconButton для создания кнопки с иконкой избранного в AppBar
+          IconButton(
+            // Если товар является избранным, отображаем заполненную иконку сердца, иначе отображаем пустую иконку сердца
+            icon: Icon(isFav ? Icons.favorite : Icons.favorite_border),
+            // Обработчик нажатия для кнопки избранного в AppBar
+            onPressed: () => toggleFavorite(item, context),
+          ),
+        ],
+      ),
+      // Использование Column для расположения элементов внутри страницы с деталями товара вертикально
+      body: Column(
+        // Список виджетов внутри страницы с деталями товара
+        children: [
+          // Использование Expanded для расширения области прокрутки
+          Expanded(
+            // Использование SingleChildScrollView для добавления возможности прокрутки содержимого страницы с деталями товара
+            child: SingleChildScrollView(
+              // Использование Column для расположения элементов внутри страницы с деталями товара вертикально
+              child: Column(
+                // Выравнивание элементов по левому краю
+                crossAxisAlignment: CrossAxisAlignment.start,
+                // Список виджетов внутри страницы с деталями товара, который содержит изображение товара, название, рейтинг, цену и описание товара
+                children: [
+                  // Контейнер для изображения товара с отступами вокруг изображения товара, скругленными углами и тенью
+                  Container(
+                    margin: const EdgeInsets.all(16),
+                    // Настройка декорации контейнера для изображения товара, которая включает в себя цвет фона, скругление углов и тень
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(color: Colors.black12, blurRadius: 10),
+                      ],
+                    ),
+                    // Использование ClipRRect для создания скругленных углов изображения товара внутри контейнера
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 400),
+                        child: Image.asset(
+                          item['image'],
+                          // Установка ширины изображения товара на всю доступную ширину контейнера для изображения товара
+                          width: double.infinity,
+                          fit: BoxFit.contain,
+                          // Обработка ошибки при загрузке изображения товара, отображая иконку "сломанное изображение" вместо него, если файл изображения не найден или не может быть загружен
+                          errorBuilder: (ctx, err, stack) =>
+                              const Icon(Icons.broken_image),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // НАЗВАНИЕ + РЕЙТИНГ
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                item['name'],
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            buildRating(item['rating']),
+                          ],
+                        ),
+
+                        const SizedBox(height: 10),
+
+                        // ЦЕНА
+                        Text(
+                          '${item['price']} ₽',
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.pink,
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // ОПИСАНИЕ В КАРТОЧКЕ
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          // Настройка декорации контейнера для описания товара, которая включает в себя цвет фона и скругление углов
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Описание',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              // Отступ между заголовком "Описание" и текстом описания товара
+                              const SizedBox(height: 8),
+                              Text(item['description']),
+                              const SizedBox(height: 10),
+                              Text('В наличии: ${item['stock']}'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // КНОПКА СНИЗУ
+          SafeArea(
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10)],
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.pink,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+                  // Обработчик нажатия для кнопки добавления товара в корзину
+                  onPressed: () => addToCart(item, context),
+                  child: const Text(
+                    'Добавить в корзину',
+                    style: TextStyle(color: Colors.white, fontSize: 16),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Страница корзины, которая отображает список товаров в корзине,
+//позволяет изменять количество товаров, удалять товары из корзины и оформлять заказ
+class CartPage extends StatefulWidget {
+  @override
+  _CartPageState createState() => _CartPageState();
+}
+
+// Состояние для CartPage, которое управляет списком товаров в корзине и общей суммой заказа
+class _CartPageState extends State<CartPage> {
+  // Функция для расчета общей суммы заказа
+  double getTotal() {
+    double total = 0;
+    for (var item in cart) {
+      total += item['price'] * item['quantity'];
+    }
+    return total;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Корзина')),
+      // Если корзина пуста, отображаем сообщение "Корзина пуста" в центре экрана
+      body: cart.isEmpty
+          ? const Center(child: Text('Корзина пуста'))
+          : Column(
+              children: [
+                // Использование Expanded для расширения области прокрутки списка товаров в корзине
+                Expanded(
+                  // Использование ListView.builder для создания списка товаров в корзине, который позволяет отображать каждый товар
+                  //с его изображением, названием, ценой, количеством и кнопками для изменения количества и удаления товара из корзины
+                  child: ListView.builder(
+                    itemCount: cart.length,
+                    itemBuilder: (context, index) {
+                      final item = cart[index];
+
+                      return Card(
+                        margin: const EdgeInsets.all(8),
+                        child: ListTile(
+                          leading: Image.asset(
+                            item['image'],
+                            width: 50,
+                            height: 50,
+                            fit: BoxFit.contain,
+                            errorBuilder: (ctx, err, stack) =>
+                                const Icon(Icons.broken_image),
+                          ),
+                          title: Text(item['name']),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${item['price']} ₽',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.remove),
+                                    onPressed: () {
+                                      // Обновляем состояние, чтобы отобразить изменения в количестве товара в корзине
+                                      // Если количество товара больше 1, уменьшаем его на 1, иначе удаляем товар из корзины
+                                      setState(() {
+                                        if (item['quantity'] > 1) {
+                                          item['quantity']--;
+                                        } else {
+                                          cart.removeAt(index);
+                                        }
+                                      });
+                                    },
+                                  ),
+                                  // Отображение текущего количества товара в корзине
+                                  Text('${item['quantity']}'),
+                                  // Кнопка для увеличения количества товара в корзине
+                                  IconButton(
+                                    icon: const Icon(Icons.add),
+                                    onPressed: () {
+                                      setState(() {
+                                        item['quantity']++;
+                                      });
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          // Кнопка для удаления товара из корзины
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete, color: Colors.red),
+                            onPressed: () {
+                              setState(() {
+                                // Удаление товара из корзины по индексу, который был передан в обработчик нажатия кнопки удаления из корзины
+                                cart.removeAt(index);
+                              });
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Container(
+                  // Отступы вокруг контейнера для общей суммы заказа и кнопки оформления заказа
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(color: Colors.black12, blurRadius: 5),
+                    ],
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Total:', style: TextStyle(fontSize: 18)),
+                          // Вывод общей суммы заказа с двумя знаками после запятой
+                          Text(
+                            '${getTotal().toStringAsFixed(2)} ₽',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.pink,
+                          ),
+                          // переход на страницу оформления заказа при нажатии на кнопку "Оформить заказ"
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => CheckoutPage(total: getTotal()),
+                              ),
+                              // После возвращения с страницы оформления заказа обновляем состояние, чтобы отобразить
+                              //изменения в корзине, если заказ был оформлен и корзина была очищена
+                            ).then((_) {
+                              setState(() {});
+                            });
+                          },
+                          child: const Text(
+                            'Оформить заказ',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+// Страница оформления заказа, которая позволяет пользователю ввести данные получателя, выбрать способ получения (самовывоз или доставка)
+class CheckoutPage extends StatefulWidget {
+  // Общая сумма заказа, которая передается при открытии страницы оформления заказа
+  //и отображается на странице оформления заказа для информирования пользователя о том,
+  //сколько будет стоить его заказ при оформлении заказа
+  final double total;
+  // Конструктор для CheckoutPage, откуда экран получает данные о общей сумме заказа, которая
+  //отображается на странице оформления заказа и используется при подтверждении заказа для
+  //отображения информации о заказе в диалоговом окне после оформления заказа
+  const CheckoutPage({super.key, required this.total});
+
+  @override
+  // Создание состояния для CheckoutPage, которое управляет данными
+  //получателя, выбранным способом получения и пунктом самовывоза
+  State<CheckoutPage> createState() => _CheckoutPageState();
+}
+
+//поля формы для ввода имени, телефона и адреса доставки
+class _CheckoutPageState extends State<CheckoutPage> {
+  final nameController = TextEditingController();
+  final phoneController = TextEditingController();
+  final addressController = TextEditingController();
+
+  // Выбранный способ получения и пункт самовывоза по умолчанию
+  String deliveryType = 'Самовывоз';
+  String selectedPickupPoint = 'ТЦ "Атриум", ул. Земляной Вал, 33';
+  //список пунктов выдачи для самовывоза
+  final List<Map<String, String>> pickupPoints = [
+    {'name': 'ТЦ "Атриум"', 'address': 'ул. Земляной Вал, 33'},
+    {'name': 'ТЦ "Европейский"', 'address': 'пл. Киевского вокзала, 2'},
+    {'name': 'ТЦ "Авиапарк"', 'address': 'Ходынский бульвар, 4'},
+  ];
+
+  // Функция для подтверждения заказа, которая проверяет введенные данные, выбранный способ получения и наличие товаров в корзине,
+  //а затем отображает диалоговое окно с информацией о заказе и очищает корзину после оформления заказа
+  void confirmOrder() {
+    if (nameController.text.isEmpty || phoneController.text.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Заполните имя и телефон')));
+      return;
+    }
+
+    if (deliveryType == 'Доставка' && addressController.text.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Введите адрес доставки')));
+      return;
+    }
+
+    if (cart.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Корзина пуста')));
+      return;
+    }
+    //Обновляем состояние корзины после оформления заказа.
+    // Очистка корзины после оформления заказа
+    setState(() {
+      cart.clear();
+    });
+
+    // отображение диалогового окна с информацией о заказе после его оформления
+    showDialog(
+      context: context,
+      // диалоговое окно для отображения информации о заказе после его оформления
+      builder: (_) => AlertDialog(
+        title: const Text('Заказ оформлен'),
+        content: Text(
+          deliveryType == 'Самовывоз'
+              ? 'Ваш заказ успешно оформлен.\nПункт выдачи:\n$selectedPickupPoint'
+              : 'Ваш заказ успешно оформлен.\nАдрес доставки:\n${addressController.text}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context); // закрыть диалог
+              Navigator.pop(context); // вернуться в корзину
+            },
+            child: const Text('ОК'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  // Очистка контроллеров при закрытии экрана
+  // dispose() вызывается тогда, когда экран уничтожается и больше не нужен
+  // Освобождаем контроллеры при удалении экрана, чтобы не было утечек памяти
+  void dispose() {
+    nameController.dispose();
+    phoneController.dispose();
+    addressController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Оформление заказа')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'Данные получателя',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+
+          TextField(
+            controller: nameController,
+            // Настройка декорации для поля ввода имени
+            decoration: InputDecoration(
+              labelText: 'Имя',
+              // Использование OutlineInputBorder для создания рамки вокруг поля ввода имени с скругленными углами
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          TextField(
+            // Контроллер для поля ввода номера телефона
+            controller: phoneController,
+            // Установка типа клавиатуры для поля ввода номера телефона, чтобы отображалась
+            //клавиатура с цифрами и символами, которые обычно используются для ввода телефонных номеров
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: 'Телефон',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+
+          // Отступ между разделами данных получателя и способа получения
+          const SizedBox(height: 20),
+
+          const Text(
+            'Способ получения',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+
+          //выбор между самовывозом и доставкой с помощью RadioGroup
+          RadioGroup<String>(
+            groupValue: deliveryType,
+            onChanged: (value) {
+              setState(() {
+                deliveryType = value!;
+              });
+            },
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Radio<String>(
+                    value: 'Самовывоз',
+                    activeColor: Colors.pink,
+                  ),
+                  title: const Text('Самовывоз'),
+                ),
+                ListTile(
+                  leading: Radio<String>(
+                    value: 'Доставка',
+                    activeColor: Colors.pink,
+                  ),
+                  title: const Text('Доставка'),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          if (deliveryType == 'Самовывоз') ...[
+            // для выбора пункта самовывоза из списка пунктов выдачи
+            DropdownButtonFormField<String>(
+              // Установка выбранного пункта самовывоза по умолчанию
+              value: selectedPickupPoint,
+              isExpanded: true,
+              // Настройка декорации для поля выбора пункта самовывоза, которая включает в себя
+              // текст подсказки, рамку с скругленными углами и отступы внутри поля
+              decoration: InputDecoration(
+                labelText: 'Выберите пункт самовывоза',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 16,
+                ),
+              ),
+              selectedItemBuilder: (context) {
+                // Создание списка виджетов для отображения выбранного пункта самовывоза
+                //внутри поля выбора, который выравнивает текст по левому краю и добавляет
+                //многоточие, если текст слишком длинный
+                return pickupPoints.map((point) {
+                  final name = point['name']!;
+                  final address = point['address']!;
+
+                  // Выравнивание текста выбранного пункта самовывоза по левому краю внутри поля выбора
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '$name, $address',
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                  );
+                  // Преобразование списка пунктов выдачи в список виджетов
+                  //для отображения выбранного пункта самовывоза внутри поля выбора
+                }).toList();
+              },
+              // Преобразование списка пунктов выдачи в список виджетов
+              //для отображения пунктов выдачи в раскрывающемся списке
+              items: pickupPoints.map((point) {
+                final name = point['name']!;
+                final address = point['address']!;
+
+                final fullValue = '$name, $address';
+                // Создание элемента раскрывающегося списка для каждого пункта выдачи,
+                //который отображает название и адрес пункта выдачи
+                return DropdownMenuItem<String>(
+                  //значение, которое выберется при нажатии на этот пункт
+                  value: fullValue,
+                  child: Text(
+                    '$name, $address',
+                    // добавление многоточия, если текст слишком длинный
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                );
+              }).toList(),
+              onChanged: (value) {
+                setState(() {
+                  // Обновление выбранного пункта самовывоза при выборе нового пункта из раскрывающегося списка
+                  selectedPickupPoint = value!;
+                });
+              },
+            ),
+          ],
+          // отображение поля для ввода адреса доставки, если выбран способ получения "Доставка"
+          if (deliveryType == 'Доставка') ...[
+            TextField(
+              // Контроллер для поля ввода адреса доставки
+              controller: addressController,
+              maxLines: 2,
+              // настройка внешнего вида поля ввода
+              decoration: InputDecoration(
+                labelText: 'Адрес доставки',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 24), // отступ
+          // Карточка для отображения общей суммы заказа, которая
+          //включает в себя отступы, цвет фона, скругление углов и тень
+          Card(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            //отступы внутри карточки для общей суммы заказа
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              // отображение общей суммы заказа в виде строки с текстом "Итого:"
+              //и суммой заказа, которая выравнивается по противоположным краям строки
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Итого:', style: TextStyle(fontSize: 18)),
+                  Text(
+                    '${widget.total.toStringAsFixed(2)} ₽',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.pink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          // Кнопка для подтверждения заказа, которая занимает всю доступную ширину и имеет отступы,
+          //цвет фона, скругление углов и обработчик нажатия для оформления заказа
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.pink,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: confirmOrder,
+              child: const Text(
+                'Подтвердить заказ',
+                style: TextStyle(color: Colors.white, fontSize: 16),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Страница контактов, которая отображает контактную информацию магазина и список пунктов самовывоза
+class ContactsPage extends StatelessWidget {
+  final List<Map<String, String>> pickupPoints = [
+    {'address': 'ТЦ "Атриум", ул. Земляной Вал, 33', 'hours': '10:00 - 22:00'},
+    {
+      'address': 'ТЦ "Европейский", пл. Киевского вокзала, 2',
+      'hours': '10:00 - 21:00',
+    },
+    {
+      'address': 'ТЦ "Авиапарк", Ходынский бульвар, 4',
+      'hours': '10:00 - 23:00',
+    },
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Контакты')),
+      body: Padding(
+        padding: EdgeInsets.all(16),
+        child: ListView(
+          children: [
+            Text('Телефон: +7 777 777 7777'),
+            SizedBox(height: 5),
+            Text('Email: shop@kidsstore.com'),
+            SizedBox(height: 10),
+
+            Text(
+              'Главный офис:',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            Text('Москва, проспект Ленина, 123'),
+            Text('Время работы: 09:00 - 18:00'),
+
+            SizedBox(height: 20),
+
+            Text(
+              'Пункты самовывоза',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+
+            SizedBox(height: 10),
+
+            ...pickupPoints.map(
+              (point) => Card(
+                child: ListTile(
+                  leading: Icon(Icons.location_on, color: Colors.pink),
+                  title: Text(point['address']!),
+                  subtitle: Text('Время работы: ${point['hours']}'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Страница профиля, которая отображает имя текущего пользователя и кнопку для выхода из аккаунта
+class ProfilePage extends StatelessWidget {
+  void logout(BuildContext context) async {
+    // Функция для выхода из аккаунта, которая очищает данные о текущем пользователе и перенаправляет на страницу входа
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('isLoggedIn', false);
+
+    // Используем pushReplacement для замены текущего экрана на экран входа,
+    //чтобы пользователь не мог вернуться на страницу профиля после выхода из аккаунта
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => LoginPage()),
+    );
+  }
+
+  @override
+  // Получаем имя текущего пользователя из глобальной переменной currentUser, которая была установлена при входе в аккаунт
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Профиль')),
+      body: Center(
+        child: Card(
+          margin: const EdgeInsets.all(20),
+          shape: RoundedRectangleBorder(
+            // скругление углов карточки для профиля
+            borderRadius: BorderRadius.circular(20),
+          ),
+          elevation: 6,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            // Выравнивание элементов внутри карточки для профиля по центру
+            //и минимизация размера колонки по вертикали
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.person, size: 60, color: Colors.pink),
+                const SizedBox(height: 10),
+                Text(currentUser),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.pink),
+                  onPressed: () => logout(context),
+                  child: const Text(
+                    'Выйти',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
