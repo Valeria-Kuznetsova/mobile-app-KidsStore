@@ -13,7 +13,7 @@ List<Map<String, dynamic>> cart = [];
 List<Map<String, dynamic>> favoriteItems = []; // список избранных товаров
 
 class MyApp extends StatefulWidget {
-  //в MyApp происходит проверка: вошёл пользователь или нет
+  //состояние корневого виджета, где проверяется авторизация пользователя
   @override // Переопределение метода createState для создания состояния MyApp
   State<MyApp> createState() => _MyAppState(); // Создание состояния для MyApp
 }
@@ -33,7 +33,7 @@ class _MyAppState extends State<MyApp> {
   //При запуске приложение проверяет, был ли пользователь уже авторизован. Если да — сразу открывается главный экран, если нет — экран входа.
   void checkLogin() async {
     final prefs =
-        await SharedPreferences.getInstance(); // SharedPreferences - локальное хранилище простых данных на устройстве (логин пароль)
+        await SharedPreferences.getInstance(); // получаем доступ к локальному хранилищу данных
     setState(() {
       isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
       currentUser = prefs.getString('user') ?? '';
@@ -69,9 +69,9 @@ class LoginPage extends StatefulWidget {
   _LoginPageState createState() => _LoginPageState();
 }
 
-//наследует свойства и методы другого класса
+// состояние экрана входа управляет вводами email и пароля
 class _LoginPageState extends State<LoginPage> {
-  // Состояние для LoginPage, которое содержит контроллеры для полей ввода email и пароля, а также функцию login для проверки введенных данных и входа пользователя
+  //
   // Контроллер для поля ввода email, который позволяет получить доступ к введенному тексту и управлять им
   final email = TextEditingController();
   // Контроллер для поля ввода пароля, который позволяет получить доступ к введенному тексту и управлять им
@@ -86,7 +86,7 @@ class _LoginPageState extends State<LoginPage> {
     //сравнивает их с введёнными логином и паролем
     String? savedUser = prefs.getString('user');
     String? savedPassword = prefs.getString('password');
-    //если всё совпало, сохраняет, что пользователь вошёл и записывает текущего пользователя в currentUser
+    // если данные верны, сохраняем статус входа и текущего пользователя
     if (email.text == savedUser && password.text == savedPassword) {
       await prefs.setBool('isLoggedIn', true);
       currentUser = email.text;
@@ -233,7 +233,7 @@ class _RegisterPageState extends State<RegisterPage> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Регистрация успешна!')));
-    // экран закрывается, и пользователь возвращается к логину,Ы чтобы пользователь мог войти с новыми данными
+    // после регистрации возвращаемся на экран входа
     Navigator.pop(context);
   }
 
@@ -294,14 +294,14 @@ class _MainScreenState extends State<MainScreen> {
   @override
   // Метод build для построения интерфейса главного экрана
   Widget build(BuildContext context) {
-    // Использование Scaffold для создания базовой структуры главного экрана с телом и нижней навигационной панелью
+    // основной каркас экрана
     return Scaffold(
       // Переключение по нижнему меню, отображая соответствующую страницу из списка _pages в зависимости от текущего индекса выбранной вкладки
       body: _pages[_currentIndex],
       // Использование BottomNavigationBar для создания нижней навигационной панели с несколькими пунктами,
       //которые позволяют пользователю переключаться между различными страницами приложения
       bottomNavigationBar: BottomNavigationBar(
-        // Установка текущего индекса выбранной вкладки в нижней навигационной панели, чтобы она отображала правильный пункт как активный
+        // текущая активная вкладка
         currentIndex: _currentIndex,
         // Установка розового цвета для активного пункта в нижней навигационной панели
         selectedItemColor: Colors.pink,
@@ -513,8 +513,7 @@ void addToCart(Map<String, dynamic> item, BuildContext context) {
   else {
     cart.add({...item, 'quantity': 1});
   }
-  // Показываем сообщение о том, что товар добавлен в корзину с помощью SnackBar,
-  //который отображается внизу экрана и информирует пользователя о том, что товар был успешно добавлен в корзину
+  // показываем уведомление о добавлении товара в корзину
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text('Товар "${item['name']}" добавлен в корзину')),
   );
@@ -541,7 +540,7 @@ void toggleFavorite(Map<String, dynamic> item, BuildContext context) {
   (context as Element).markNeedsBuild();
 }
 
-// Функция для проверки, является ли товар избранным, по имени товара в списке избранных товаров, и возвращение true, если такой элемент найден, или false, если его нет
+// проверяет, есть ли товар в избранном
 bool isFavorite(Map<String, dynamic> item) {
   return favoriteItems.any((element) => element['name'] == item['name']);
 }
@@ -569,7 +568,7 @@ Widget buildRating(double rating) {
 //Она получает список товаров и для каждого элемента строит карточку с изображением,
 //рейтингом, ценой, кнопкой избранного и кнопкой добавления в корзину
 Widget productList(List<Map<String, dynamic>> items) {
-  // Использование SizedBox для ограничения высоты списка товаров,
+  // ограничиваем высоту горизонтального списка товаров
   return SizedBox(
     height: 280,
     // Использование ListView.builder для создания горизонтального списка товаров
@@ -697,7 +696,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
   // Метод build для построения интерфейса страницы избранного
   Widget build(BuildContext context) {
     return Scaffold(
-      // Использование Scaffold для создания базовой структуры страницы избранного с телом и AppBar
+      // основной каркас экрана
       // AppBar с заголовком "Избранное" для обозначения текущего экрана
       appBar: AppBar(title: const Text('Избранное')),
       // Проверка, пуст ли список избранных товаров, и отображение соответствующего интерфейса в зависимости от этого
@@ -781,7 +780,7 @@ class ProductPage extends StatelessWidget {
   Widget build(BuildContext context) {
     // Проверка, является ли текущий товар избранным
     bool isFav = isFavorite(item);
-    // Использование Scaffold для создания базовой структуры страницы с деталями товара с телом и AppBar
+    // основной каркас экрана
     return Scaffold(
       // Использование AppBar для создания верхней панели с заголовком и кнопкой для добавления или удаления товара из избранного
       appBar: AppBar(
@@ -1131,7 +1130,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final phoneController = TextEditingController();
   final addressController = TextEditingController();
 
-  // Выбранный способ получения и пункт самовывоза по умолчанию
+  // способ получения и выбранный пункт самовывоза по умолчанию
   String deliveryType = 'Самовывоз';
   String selectedPickupPoint = 'ТЦ "Атриум", ул. Земляной Вал, 33';
   //список пунктов выдачи для самовывоза
